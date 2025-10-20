@@ -1,5 +1,54 @@
-﻿<h3>Create</h3>
+﻿@page "/customers/create"
+@using Domain.DTOs.Users
+@using Domain.DTOs.Users
+@inject HttpClient Http
+@inject NavigationManager NavigationManager
+@rendermode InteractiveServer
+
+<h3>Create Customer</h3>
+
+<EditForm FormName="CreateCustomerForm" Model="user" OnValidSubmit="HandleCreate">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label>Full Name</label>
+        <InputText class="form-control" @bind-Value="user.FullName" />
+    </div>
+    <div class="mb-3">
+        <label>User Name</label>
+        <InputText class="form-control" @bind-Value="user.UserName" />
+    </div>
+    <div class="mb-3">
+        <label>Email</label>
+        <InputText class="form-control" @bind-Value="user.Email" />
+    </div>
+    <div class="mb-3">
+            <label>Full Name</label>
+            <InputFile class="form-control" @bind-Value="user.Image" />
+        </div>
+
+    <button class="btn btn-primary">Create</button>
+</EditForm>
 
 @code {
+    UserCreateDto user = new();
 
+    async Task HandleCreate()
+    {
+        Http.BaseAddress = new Uri("http://localhost:5254/");
+        var response = await Http.PostAsJsonAsync("api/users", user);
+    
+        if (response.IsSuccessStatusCode)
+        {
+            NavigationManager.NavigateTo("/users");
+        }
+        else
+        {
+            var msg = await response.Content.ReadAsStringAsync();
+            await JS.InvokeVoidAsync("alert", msg);
+        }
+    }
+
+    [Inject] IJSRuntime JS { get; set; } = default!;
 }

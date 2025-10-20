@@ -1,5 +1,80 @@
-﻿<h3>Edit</h3>
+﻿@page "/customers/edit/{Id:int}"
+@using Domain.DTOs.Users
+@inject HttpClient Http
+@inject NavigationManager NavigationManager
+@rendermode InteractiveServer
+@inject IJSRuntime JS
+
+<h3>Edit Customer</h3>
+
+@if (user == null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <EditForm FormName="EditUser" Model="user" OnValidSubmit="HandleUpdate">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label>Full Name</label>
+            <InputText class="form-control" @bind-Value="user.FullName" />
+        </div>
+        <div class="mb-3">
+            <label>User Naem</label>
+            <InputText class="form-control" @bind-Value="user.UserName" />
+        </div>
+        <div class="mb-3">
+            <label>Email</label>
+            <InputText class="form-control" @bind-Value="user.Email" />
+        </div>
+        <div class="mb-3">
+            <label>Full Name</label>
+            <InputFile class="form-control" @bind-Value="user.Image" />
+        </div>
+
+        <button class="btn btn-primary">Update</button>
+    </EditForm>
+}
 
 @code {
+    [Parameter] public int Id { get; set; }
 
+    UserUpdateDto? user;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Http.BaseAddress = new Uri("http://localhost:5254/");
+        var result = await Http.GetFromJsonAsync<UserUpdateDto>($"api/users/{Id}");
+        if (result is not null)
+        {
+            user = new UserUpdateDto
+            {
+                FullName=result.FullName,
+                UserName=result.UserName,
+                Email=result.Email,
+                Image=result.Image
+            };
+        }
+        else
+        {
+            await JS.InvokeVoidAsync("alert", "Customer not found");
+            NavigationManager.NavigateTo("/users");
+        }
+    }
+
+    async Task HandleUpdate()
+    {
+        var response = await Http.PutAsJsonAsync($"api/customer/{Id}", user);
+        if (response.IsSuccessStatusCode)
+        {
+            NavigationManager.NavigateTo("/customers");
+        }
+        else
+        {
+            var msg = await response.Content.ReadAsStringAsync();
+            await JS.InvokeVoidAsync("alert", msg);
+        }
+    }
 }
