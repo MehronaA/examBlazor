@@ -1,0 +1,87 @@
+﻿@page "/tasks/create"
+@using Domain.DTOs.Tasks
+@using Domain.Enums
+@inject HttpClient Http
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<h3>Create Task</h3>
+
+<EditForm Model="task" OnValidSubmit="HandleCreate">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="text-danger" />
+
+    <div class="mb-3">
+        <label class="form-label">Title</label>
+        <InputText class="form-control" @bind-Value="task.Title" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Description</label>
+        <InputTextArea class="form-control" rows="3" @bind-Value="task.Description" />
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label">Start date</label>
+            <InputDate class="form-control" @bind-Value="task.StartDate" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">End date</label>
+            <InputDate class="form-control" @bind-Value="task.EndDate" />
+        </div>
+    </div>
+
+    <div class="row g-3 mt-1">
+        <div class="col-md-6">
+            <label class="form-label">User Id</label>
+            <InputNumber class="form-control" @bind-Value="task.UserId" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Status</label>
+            <InputSelect @bind-Value="task.Status" class="form-select">
+                @foreach (var s in Enum.GetValues<TasksStatus>())
+                {
+                    <option value="@s">@s</option>
+                }
+            </InputSelect>
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <label class="form-label">Comments (по одному на строку)</label>
+        <textarea class="form-control" rows="4" @bind="commentsText"></textarea>
+    </div>
+
+    <button class="btn btn-primary mt-3" type="submit">Create</button>
+</EditForm>
+
+@code {
+    TaskCreateDto? task ;
+
+    private string commentsText = "";
+
+    async Task HandleCreate()
+    {
+        task.Comments = commentsText
+            .Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s.Trim())
+            .Where(s => s.Length > 0)
+            .ToList();
+
+        Http.BaseAddress = new Uri("http://localhost:5254/");
+        var response = await Http.PostAsJsonAsync("api/tasks", task);
+
+        if (response.IsSuccessStatusCode)
+        {
+            NavigationManager.NavigateTo("/tasks");
+        }
+        else
+        {
+            var msg = await response.Content.ReadAsStringAsync();
+            await JS.InvokeVoidAsync("alert", msg);
+        }
+    }
+
+    
+}

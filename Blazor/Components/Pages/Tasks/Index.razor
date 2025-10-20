@@ -1,0 +1,80 @@
+﻿@page "/tasks"
+@using Domain.DTOs.Tasks
+@using Domain.Enums
+@using Infrastructure.APIResult
+@rendermode InteractiveServer
+@inject NavigationManager Navigation
+@inject IHttpClientFactory ClientFactory
+@inject IJSRuntime JsRuntime
+
+<div class="container-fluid">
+    <div class="kanban-wrap">
+        <BoardColumn Header="Backlog"     Items="BacklogItems" />
+        <BoardColumn Header="ToDo"        Items="ToDoItems" />
+        <BoardColumn Header="In Progress" Items="InProgressItems" />
+        <BoardColumn Header="Done"        Items="DoneItems" />
+    </div>
+</div>
+
+@code {
+    private List<TaskGetDto> Tasks = new();
+    private IEnumerable<TaskGetDto> BacklogItems    => Tasks.Where(t => t.Status == TasksStatus.Backlog);
+    private IEnumerable<TaskGetDto> ToDoItems       => Tasks.Where(t => t.Status == TasksStatus.ToDo);
+    private IEnumerable<TaskGetDto> InProgressItems => Tasks.Where(t => t.Status == TasksStatus.InProgress);
+    private IEnumerable<TaskGetDto> DoneItems       => Tasks.Where(t => t.Status == TasksStatus.Done);
+
+    // один клиент для всего компонента
+    private HttpClient _api = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        
+        _api = ClientFactory.CreateClient();
+        _api.BaseAddress = new Uri("http://localhost:5254/");
+
+
+        var response = await _api.GetAsync("api/tasks");
+        if (response.IsSuccessStatusCode)
+        {
+            var result = await response.Content.ReadFromJsonAsync<Result<List<TaskGetDto>>>();
+            Tasks = result?.Data ?? new List<TaskGetDto>();
+        }
+        else
+        {
+            var error = await response.Content.ReadAsStringAsync();
+            Console.WriteLine($"Error loading tasks: {error}");
+        }
+    }
+
+    void NavigateToCreate() => Navigation.NavigateTo("/tasks/create");
+
+    void NavigateToEdit(int id) => Navigation.NavigateTo($"/tasks/edit/{id}");
+
+    private async Task DeleteCustomer(int id) // оставил твоё имя метода
+    {
+        if (!await JsConfirm("Are you sure you want to delete this customer?"))
+            return;
+
+        try
+        {
+            var response = await _api.DeleteAsync($"api/tasks/{id}");
+            if (response.IsSuccessStatusCode)
+            {
+                Tasks.RemoveAll(c => c.Id == id);
+                StateHasChanged();
+            }
+            else
+            {
+                var error = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"Delete error: {error}");
+            }
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"Delete exception: {e.Message}");
+        }
+    }
+
+    private async Task<bool> JsConfirm(string message) =>
+        await JsRuntime.InvokeAsync<bool>("confirm", message);
+}

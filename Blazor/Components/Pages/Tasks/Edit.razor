@@ -1,0 +1,104 @@
+﻿@using Domain.DTOs.Tasks
+@using Domain.Enums
+@inject HttpClient Http
+@inject NavigationManager NavigationManager
+@rendermode InteractiveServer
+@inject IJSRuntime JS
+@inject IHttpClientFactory ClientFactory
+
+<EditForm FormName="TaskEdit" Model="task" OnValidSubmit="HandleUpdate">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label class="form-label">Title</label>
+        <InputText class="form-control" @bind-Value="task.Title" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Description</label>
+        <InputTextArea class="form-control" rows="3" @bind-Value="task.Description" />
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label">Start date</label>
+            <InputDate class="form-control" @bind-Value="task.StartDate" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">End date</label>
+            <InputDate class="form-control" @bind-Value="task.EndDate" />
+        </div>
+    </div>
+
+    <div class="row g-3 mt-1">
+        <div class="col-md-6">
+            <label class="form-label">User Id</label>
+            <InputNumber class="form-control" @bind-Value="task.UserId" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Status</label>
+            <InputSelect @bind-Value="task.Status" class="form-select">
+                @foreach (var s in Enum.GetValues<TasksStatus>())
+                {
+                    <option value="@s">@s</option>
+                }
+            </InputSelect>
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <label class="form-label">Comments (по одному на строку)</label>
+        <textarea class="form-control" rows="4" @bind="commentsText"></textarea>
+        <div class="form-text">Пустые строки игнорируются.</div>
+    </div>
+
+    <button class="btn btn-primary mt-3">Update</button>
+</EditForm>
+
+@code {
+    [Parameter]public int Id {get;set;}
+    TaskUpdateDto? task; 
+
+    private string commentsText = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Http.BaseAddress = new Uri("http://localhost:5254/");
+        var result = await Http.GetFromJsonAsync<TaskGetDto>($"api/tasks/{Id}");
+        if (result is not null)
+        {
+            task = new TaskUpdateDto
+            {
+                Title=result.Title,
+                Description=result.Description,
+                StartDate=result.StartDate, 
+                EndDate=result.EndDate,
+                UserId=result.UserId, 
+                Status=result.Status,
+                Comments=result.Comments
+            };
+        }
+        else
+        {
+            await JS.InvokeVoidAsync("alert", "Task not found");
+            NavigationManager.NavigateTo("/tasks");
+        }
+    }
+
+    async Task HandleUpdate()
+    {
+        var response = await Http.PutAsJsonAsync($"api/tasks/{Id}", task);
+        if (response.IsSuccessStatusCode)
+        {
+            NavigationManager.NavigateTo("/tasks");
+        }
+        else
+        {
+            var msg = await response.Content.ReadAsStringAsync();
+            await JS.InvokeVoidAsync("alert", msg);
+        }
+    }
+
+    
+}

@@ -1,0 +1,34 @@
+﻿@using Domain.Enums
+@using Domain.DTOs.Tasks
+
+<div class="kanban-column">
+    <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="fs-6 fw-semibold">@Header</span>
+        <span class="text-muted">@Items?.Count()</span>
+        <span class="ms-auto small text-muted">
+            <i class="bi bi-arrows-fullscreen"></i>
+        </span>
+        <span class="small text-muted">
+            <i class="bi bi-plus-lg"></i>
+        </span>
+    </div>
+
+    @if (Items is { } list && list.Any())
+    {
+        @foreach (var t in list)
+        {
+            <TaskItem Task="t" />
+        }
+    }
+    else
+    {
+        <div class="text-muted small fst-italic">Нет задач</div>
+    }
+
+    <button class="btn btn-link p-0 mt-2">+ New Work item</button>
+</div>
+
+@code {
+    [Parameter] public string Header { get; set; } = "";
+    [Parameter] public IEnumerable<TaskGetDto> Items { get; set; } = Enumerable.Empty<TaskGetDto>();
+}

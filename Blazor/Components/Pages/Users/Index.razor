@@ -1,0 +1,46 @@
+﻿@using Domain.Enums
+@using Domain.DTOs.Tasks
+
+<div class="card shadow-sm mb-3" style="border-radius: 10px;">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="text-muted small">@Task.Title</span>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Task.Description))
+        {
+            <p class="small text-muted">@Task.Description</p>
+        }
+
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-light text-dark">@Task.Status</span>
+
+            @if (Task.StartDate.HasValue)
+            {
+                <span class="badge bg-outline-secondary">
+                    <i class="bi bi-calendar"></i>
+                    @Task.StartDate.Value.ToShortDateString()
+                </span>
+            }
+
+            @if (Task.EndDate.HasValue)
+            {
+                <span class="badge bg-outline-secondary">
+                    <i class="bi bi-flag"></i>
+                    @Task.EndDate.Value.ToShortDateString()
+                </span>
+            }
+
+            @if (Task.UserId.HasValue)
+            {
+                <span class="badge bg-outline-secondary">
+                    <i class="bi bi-person"></i> User: @Task.UserId
+                </span>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public TaskGetDto Task { get; set; } = new();
+}

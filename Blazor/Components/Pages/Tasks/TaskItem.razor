@@ -1,0 +1,182 @@
+﻿@using Domain.Enums
+@using Domain.DTOs.Tasks
+
+<div class="card shadow-sm mb-3 work-card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0">@($"STUDY-{Task.Id}")</h6>
+            <span class="text-muted small">@Task.Title</span>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Task.Description))
+        {
+            <p class="small text-muted mb-2">@Task.Description</p>
+        }
+
+        <div class="d-flex align-items-center gap-2">
+
+    <!-- Статус -->
+    <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" title="Status">
+            <i class="bi bi-clipboard-check"></i>
+        </button>
+        <ul class="dropdown-menu p-0">
+            @foreach (var s in Enum.GetValues<TasksStatus>())
+            {
+                <li>
+                    <button class="dropdown-item d-flex justify-content-between"
+                            @onclick="(() => ChangeStatus(s))">
+                        <span>@s</span>
+                        @if (s.Equals(Status)) { <i class="bi bi-check2"></i> }
+                    </button>
+                </li>
+            }
+        </ul>
+    </div>
+
+    <!-- Дата начала -->
+    <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" title="Start date">
+            <i class="bi bi-calendar"></i>
+        </button>
+        <div class="dropdown-menu p-3" style="min-width: 260px;">
+            <label class="form-label small mb-1">Start</label>
+            <InputDate class="form-control" @bind-Value="startTemp" />
+            <div class="d-flex justify-content-end gap-2 mt-2">
+                <button class="btn btn-sm btn-light" @onclick="(()=>startTemp=null)">Clear</button>
+                <button class="btn btn-sm btn-primary" @onclick="SaveStart">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Дата окончания -->
+    <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" title="End date">
+            <i class="bi bi-flag"></i>
+        </button>
+        <div class="dropdown-menu p-3" style="min-width: 260px;">
+            <label class="form-label small mb-1">End</label>
+            <InputDate class="form-control" @bind-Value="endTemp" />
+            <div class="d-flex justify-content-end gap-2 mt-2">
+                <button class="btn btn-sm btn-light" @onclick="(()=>endTemp=null)">Clear</button>
+                <button class="btn btn-sm btn-primary" @onclick="SaveEnd">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Пользователь -->
+    <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2" data-bs-toggle="dropdown" aria-expanded="false" title="Assignee">
+            @if (SelectedUserOption is not null && !string.IsNullOrWhiteSpace(SelectedUserOption.Image))
+            {
+                <img src="@SelectedUserOption.Image" class="avatar-20" />
+            }
+            else
+            {
+                <div class="avatar-20 avatar-fallback">@SelectedUserInitials</div>
+            }
+            <i class="bi bi-caret-down-fill small"></i>
+        </button>
+
+        <div class="dropdown-menu p-2" style="min-width:280px;">
+            <div class="position-relative mb-2">
+                <i class="bi bi-search position-absolute" style="left:10px; top:10px;"></i>
+                <input class="form-control ps-5" placeholder="Search"
+                       @bind="userQuery" @bind:event="oninput" />
+            </div>
+
+            <div class="list-group list-group-flush">
+                @foreach (var u in FilteredUsers)
+                {
+                    <button class="list-group-item list-group-item-action d-flex align-items-center gap-2"
+                            @onclick="(() => SelectUser(u.Id))">
+                        @if (!string.IsNullOrWhiteSpace(u.Image))
+                        {
+                            <img src="@u.Image" class="avatar-28" />
+                        }
+                        else
+                        {
+                            <div class="avatar-28 avatar-fallback">@GetInitials(u.FullName)</div>
+                        }
+                        <div class="d-flex justify-content-between w-100">
+                            <span>@u.FullName</span>
+                            @if (UserId == u.Id) { <i class="bi bi-check2"></i> }
+                        </div>
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+
+</div>
+
+    </div>
+</div>
+
+@code {
+    [Parameter] public TaskGetDto Task { get; set; } = new();
+
+    private string StatusBadgeClass(TasksStatus s) => s switch
+    {
+        TasksStatus.Backlog     => "badge-light text-dark",
+        TasksStatus.ToDo        => "badge bg-secondary",
+        TasksStatus.InProgress  => "badge bg-warning text-dark",
+        TasksStatus.Done        => "badge bg-success",
+        _ => "badge bg-light text-dark"
+    };
+    [Parameter] public TasksStatus Status { get; set; }
+    [Parameter] public EventCallback<TasksStatus> StatusChanged { get; set; }
+
+    [Parameter] public DateTime? StartDate { get; set; }
+    [Parameter] public EventCallback<DateTime?> StartDateChanged { get; set; }
+
+    [Parameter] public DateTime? EndDate { get; set; }
+    [Parameter] public EventCallback<DateTime?> EndDateChanged { get; set; }
+
+    [Parameter] public int? UserId { get; set; }
+    [Parameter] public EventCallback<int?> UserIdChanged { get; set; }
+
+    // список пользователей для селекта
+    [Parameter] public IEnumerable<UserOption> Users { get; set; } = Enumerable.Empty<UserOption>();
+
+    // ----- локальные состояния -----
+    private DateTime? startTemp;
+    private DateTime? endTemp;
+    private string userQuery = "";
+
+    protected override void OnParametersSet()
+    {
+        startTemp = StartDate;
+        endTemp = EndDate;
+    }
+
+    private void ChangeStatus(TasksStatus s) => StatusChanged.InvokeAsync(s);
+
+    private Task SaveStart() => StartDateChanged.InvokeAsync(startTemp);
+    private Task SaveEnd()   => EndDateChanged.InvokeAsync(endTemp);
+
+    private IEnumerable<UserOption> FilteredUsers =>
+        string.IsNullOrWhiteSpace(userQuery)
+            ? Users
+            : Users.Where(u => (u.FullName ?? "").Contains(userQuery, StringComparison.OrdinalIgnoreCase));
+
+    private void SelectUser(int id) => UserIdChanged.InvokeAsync(id);
+
+    private UserOption? SelectedUserOption => Users.FirstOrDefault(u => u.Id == UserId);
+    private string SelectedUserInitials => GetInitials(SelectedUserOption?.FullName);
+
+    private static string GetInitials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    }
+
+    // маленький тип для списка пользователей
+    public class UserOption
+    {
+        public int Id { get; set; }
+        public string FullName { get; set; } = "";
+        public string? Image { get; set; }  // URL фотки
+    }
+}
